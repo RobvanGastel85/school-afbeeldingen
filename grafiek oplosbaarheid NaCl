@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Oplosbaarheid van NaCl</title>
+    <!-- Laad Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Laad D3.js -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        /* Gebruik het Inter-lettertype */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .line {
+            fill: none;
+            stroke: #3b82f6; /* blue-500 */
+            stroke-width: 2px;
+        }
+        .dot {
+            fill: #3b82f6; /* blue-500 */
+        }
+        .axis path,
+        .axis line {
+            fill: none;
+            stroke: #9ca3af; /* gray-400 */
+            shape-rendering: crispEdges;
+        }
+        .axis text {
+            fill: #4b5563; /* gray-600 */
+            font-size: 0.875rem; /* text-sm */
+        }
+        .grid line {
+            stroke: #e5e7eb; /* gray-200 */
+            stroke-opacity: 0.7;
+            shape-rendering: crispEdges;
+        }
+        .tooltip {
+            position: absolute;
+            text-align: center;
+            padding: 0.5rem;
+            background: #ffffff;
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.375rem; /* rounded-md */
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white p-6 sm:p-8 rounded-lg shadow-xl w-full max-w-4xl">
+        <h1 class="text-2xl sm:text-3xl font-bold text-gray-800 mb-2 text-center">
+            Oplosbaarheid van Natriumchloride (NaCl)
+        </h1>
+        <p class="text-sm sm:text-base text-gray-600 mb-6 text-center">
+            Gram NaCl per 100 ml water in functie van de temperatuur
+        </p>
+        
+        <!-- Container voor de D3-grafiek -->
+        <div id="chart-container" class="w-full">
+            <svg id="solubility-chart"></svg>
+        </div>
+    </div>
+
+    <!-- Tooltip (verborgen) -->
+    <div id="tooltip" class="tooltip"></div>
+
+    <script>
+        // Oplosbaarheidsgegevens (g/100 mL H2O)
+        const data = [
+            { temp: 0, solubility: 35.7 },
+            { temp: 10, solubility: 35.8 },
+            { temp: 20, solubility: 36.0 },
+            { temp: 30, solubility: 36.3 },
+            { temp: 40, solubility: 36.6 },
+            { temp: 50, solubility: 37.0 },
+            { temp: 60, solubility: 37.3 },
+            { temp: 70, solubility: 37.8 },
+            { temp: 80, solubility: 38.4 },
+            { temp: 90, solubility: 39.0 },
+            { temp: 100, solubility: 39.8 }
+        ];
+
+        // Marges en afmetingen instellen
+        const margin = { top: 20, right: 30, bottom: 60, left: 60 };
+        
+        // Functie om de grafiek te tekenen (voor responsiviteit)
+        function drawChart() {
+            // Wis vorige SVG-inhoud
+            d3.select("#solubility-chart").selectAll("*").remove();
+
+            // Haal de breedte van de container op
+            const container = document.getElementById('chart-container');
+            const containerWidth = container.clientWidth;
+            
+            // Bepaal hoogte (behoud aspect ratio)
+            const width = containerWidth - margin.left - margin.right;
+            const height = Math.max(300, containerWidth * 0.6) - margin.top - margin.bottom; // Min hoogte van 300px
+
+            // Selecteer de SVG en stel afmetingen in
+            const svg = d3.select("#solubility-chart")
+                .attr("width", width + margin.left + margin.right)
+                .attr("height", height + margin.top + margin.bottom)
+                .append("g")
+                .attr("transform", `translate(${margin.left},${margin.top})`);
+
+            // Definieer de schalen
+            const x = d3.scaleLinear()
+                .domain([0, 100]) // Temperatuur 0-100 °C
+                .range([0, width]);
+
+            const y = d3.scaleLinear()
+                .domain([35, 40]) // Oplosbaarheid (focus op het relevante bereik)
+                .range([height, 0]);
+
+            // Definieer de assen
+            const xAxis = d3.axisBottom(x).ticks(10);
+            const yAxis = d3.axisLeft(y).ticks(5).tickFormat(d => `${d} g`);
+
+            // Voeg X-as toe
+            svg.append("g")
+                .attr("class", "axis")
+                .attr("transform", `translate(0,${height})`)
+                .call(xAxis);
+
+            // Voeg Y-as toe
+            svg.append("g")
+                .attr("class", "axis")
+                .call(yAxis);
+
+            // Voeg X-as label toe
+            svg.append("text")
+                .attr("text-anchor", "middle")
+                .attr("x", width / 2)
+                .attr("y", height + margin.bottom / 2 + 10)
+                .text("Temperatuur (°C)")
+                .attr("class", "text-gray-700 font-medium");
+
+            // Voeg Y-as label toe
+            svg.append("text")
+                .attr("text-anchor", "middle")
+                .attr("transform", "rotate(-90)")
+                .attr("y", -margin.left / 2 - 10)
+                .attr("x", -height / 2)
+                .text("Oplosbaarheid (g / 100 mL)")
+                .attr("class", "text-gray-700 font-medium");
+                
+            // Voeg gridlijnen toe (Y-as)
+            svg.append("g")
+                .attr("class", "grid")
+                .call(d3.axisLeft(y)
+                    .ticks(5)
+                    .tickSize(-width)
+                    .tickFormat("")
+                );
+
+            // Definieer de lijn
+            const line = d3.line()
+                .x(d => x(d.temp))
+                .y(d => y(d.solubility));
+
+            // Teken de lijn
+            svg.append("path")
+                .datum(data)
+                .attr("class", "line")
+                .attr("d", line);
+
+            // Selecteer de tooltip
+            const tooltip = d3.select("#tooltip");
+
+            // Voeg datapunten (cirkels) toe
+            svg.selectAll(".dot")
+                .data(data)
+                .enter().append("circle")
+                .attr("class", "dot")
+                .attr("cx", d => x(d.temp))
+                .attr("cy", d => y(d.solubility))
+                .attr("r", 4)
+                .on("mouseover", (event, d) => {
+                    tooltip.transition()
+                        .duration(200)
+                        .style("opacity", .9);
+                    tooltip.html(`<strong>${d.temp}°C</strong><br/>${d.solubility} g / 100 mL`)
+                        .style("left", (event.pageX + 15) + "px")
+                        .style("top", (event.pageY - 28) + "px");
+                })
+                .on("mouseout", (d) => {
+                    tooltip.transition()
+                        .duration(500)
+                        .style("opacity", 0);
+                });
+        }
+
+        // Teken de grafiek bij het laden van de pagina
+        drawChart();
+
+        // Teken de grafiek opnieuw als het venster wordt aangepast
+        window.addEventListener('resize', drawChart);
+
+    </script>
+</body>
+</html>
